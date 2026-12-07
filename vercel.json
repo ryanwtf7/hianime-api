@@ -1,10 +1,10 @@
 {
   "version": 2,
-  "outputDirectory": ".",
   "rewrites": [
     {
       "source": "/(.*)",
       "destination": "/api/index.js"
     }
-  ]
+  ],
+  "buildCommand": "npm run vercel-build"
 }

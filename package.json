@@ -1,15 +1,15 @@
 {
-  "name": "hianime-v2",
+  "name": "hinime",
   "version": "2.3.0",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ryanwtf7/hianime-api.git"
+    "url": "git+https://github.com/6ickzone/hinime.git"
   },
   "bugs": {
-    "url": "https://github.com/ryanwtf7/hianime-api/issues"
+    "url": "https://github.com/6ickzone/hinime/issues"
   },
-  "homepage": "https://github.com/ryanwtf7/hianime-api#readme",
+  "homepage": "https://github.com/6ickzone/hinime#readme",
   "scripts": {
     "dev": "bun run --hot index.ts",
     "start": "bun index.ts",

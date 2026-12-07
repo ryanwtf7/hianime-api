@@ -1,4 +1,4 @@
-# hianime-api
+# hinime
 
 <div align="center">
 
@@ -7,7 +7,7 @@
 ![Bun](https://img.shields.io/badge/bun-%23000000.svg?style=flat&logo=bun&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=flat&logo=typescript&logoColor=white)
 
-**A RESTful API that utilizes web scraping to fetch anime content from zanix.tr**
+**A RESTful API that utilizes web scraping to fetch anime content**
 
 [Documentation](#documentation) • [Installation](#installation) • [API Endpoints](#api-endpoints) • [Development](#development)
 
@@ -72,7 +72,7 @@
 
 ## Overview
 
-hianime-api is a comprehensive RESTful API that provides endpoints to retrieve anime details, episodes, and streaming links by scraping content from zanix.tr. Built with modern web technologies, it offers a robust solution for anime content aggregation.
+hinime is a comprehensive RESTful API that provides endpoints to retrieve anime details, episodes, and streaming links by scraping content from the source site. Built with modern web technologies, it offers a robust solution for anime content aggregation.
 
 ## Important Notice
 
@@ -80,7 +80,7 @@ hianime-api is a comprehensive RESTful API that provides endpoints to retrieve a
 
 1. This API is recommended for **personal use only**. Deploy your own instance and customize it as needed.
 
-2. This API is just an **unofficial API for [zanix.tr](https://zanix.tr)** and is in no other way officially related to the same.
+2. This API is an **unofficial API** and is in no way officially related to the content providers it scrapes.
 
 3. The content that this API provides is not mine, nor is it hosted by me. These belong to their respective owners. This API just demonstrates how to build an API that scrapes websites and uses their content.
 
@@ -131,13 +131,13 @@ https://bun.sh/docs/installation
 **Step 1:** Clone the repository
 
 ```bash
-git clone https://github.com/ryanwtf7/hianime-api.git
+git clone https://github.com/6ickzone/hinime.git
 ```
 
 **Step 2:** Navigate to the project directory
 
 ```bash
-cd hianime-api
+cd hinime
 ```
 
 **Step 3:** Install dependencies
@@ -166,13 +166,13 @@ The server will be running at [http://localhost:3030](http://localhost:3030)
 **Build the Docker image:**
 
 ```bash
-docker build -t hianime-api .
+docker build -t hinime .
 ```
 
 **Run the container:**
 
 ```bash
-docker run -p 3030:3030 hianime-api
+docker run -p 3030:3030 hinime
 ```
 
 **With environment variables:**
@@ -181,7 +181,7 @@ docker run -p 3030:3030 hianime-api
 docker run -p 3030:3030 \
   -e NODE_ENV=production \
   -e PORT=3030 \
-  hianime-api
+  hinime
 ```
 
 **Using Docker Compose:**
@@ -192,7 +192,7 @@ Create a `docker-compose.yml` file:
 version: '3.8'
 
 services:
-  hianime-api:
+  hinime:
     build: .
     ports:
       - "3030:3030"
@@ -218,7 +218,7 @@ docker-compose up -d
 
 **One-Click Deploy:**
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/ryanwtf7/hianime-api)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/6ickzone/hinime)
 
 **Manual Deployment:**
 
@@ -1377,7 +1377,7 @@ console.log(data);
 
 ## Development
 
-Pull requests and stars are always welcome. If you encounter any bug or want to add a new feature to this API, consider creating a new [issue](https://github.com/ryanwtf7/hianime-api/issues). If you wish to contribute to this project, feel free to make a pull request.
+Pull requests and stars are always welcome. If you encounter any bug or want to add a new feature to this API, consider creating a new [issue](https://github.com/6ickzone/hinime/issues). If you wish to contribute to this project, feel free to make a pull request.
 
 ### Running in Development Mode
 
@@ -1479,11 +1479,11 @@ console.log(data);
 
 Thanks to the following people for keeping this project alive and relevant:
 
-<a href="https://github.com/ryanwtf7/hianime-api/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=ryanwtf7/hianime-api" alt="Contributors" />
+<a href="https://github.com/6ickzone/hinime/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=6ickzone/hinime" alt="Contributors" />
 </a>
 
-Want to contribute? Check out our [contribution guidelines](https://github.com/ryanwtf7/hianime-api/blob/main/CONTRIBUTING.md) and feel free to submit a pull request!
+Want to contribute? Check out our [contribution guidelines](https://github.com/6ickzone/hinime/blob/main/CONTRIBUTING.md) and feel free to submit a pull request!
 
 ---
 
@@ -1500,14 +1500,14 @@ Special thanks to the following projects for inspiration and reference:
 
 If you find this project useful, please consider giving it a star on GitHub!
 
-[![GitHub stars](https://img.shields.io/github/stars/ryanwtf7/hianime-api?style=social)](https://github.com/ryanwtf7/hianime-api/stargazers)
+[![GitHub stars](https://img.shields.io/github/stars/6ickzone/hinime?style=social)](https://github.com/6ickzone/hinime/stargazers)
 
 ---
 
 <div align="center">
 
-**Made by RY4N**
+**Powered by [6ickzone](https://github.com/6ickzone)**
 
-[Report Bug](https://github.com/ryanwtf7/hianime-api/issues) • [Request Feature](https://github.com/ryanwtf7/hianime-api/issues)
+[Report Bug](https://github.com/6ickzone/hinime/issues) • [Request Feature](https://github.com/6ickzone/hinime/issues)
 
 </div>

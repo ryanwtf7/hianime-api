@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
-import hiAnimeRoutes from './routes';
+import hinimeRoutes from './routes';
 import { AppError } from './utils/errors';
 import { fail } from './utils/response';
 import config from './config';
@@ -38,7 +38,7 @@ app.get('/ping', c =>
 
 app.get('/favicon.ico', c => c.body(null, 204));
 
-app.route('/api/v2', hiAnimeRoutes);
+app.route('/api/v2', hinimeRoutes);
 app.onError((err, c) => {
   if (err instanceof AppError) {
     return fail(c, err.message, err.statusCode, err.details);
