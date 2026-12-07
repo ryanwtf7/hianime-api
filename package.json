@@ -19,7 +19,7 @@
     "format:check": "prettier --check .",
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist node_modules/.cache",
-    "vercel-build": "ncc build api/index.ts -o api"
+    "vercel-build": "esbuild src/vercel.ts --bundle --platform=node --format=esm --packages=external --outfile=api/index.js"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
@@ -33,6 +33,7 @@
     "@typescript-eslint/parser": "^8.72.2",
     "@vercel/ncc": "^0.45.0",
     "bun-types": "^1.4.4",
+    "esbuild": "^0.27.0",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.7",
