@@ -71,38 +71,82 @@ export const getHtml = async (
   return { success: false as const, message: lastError?.message || 'Unknown error occurred' };
 };
 
+/** Pages that reliably carry a `window.AJAX_TOKEN` (used for token bootstrap). */
+const TOKEN_PAGES = ['/watch/naruto-11?ep=1', '/naruto-11', '/home'];
+
+let cachedToken: string | null = null;
+let cachedCookie: string | null = null;
+
+/** Fetch a page and extract its AJAX token + cookies (with retries). */
+const bootstrapToken = async (preferred: string): Promise<{ token: string; cookie: string; referer: string }> => {
+  const candidates = [preferred, ...TOKEN_PAGES].filter((p, i, a) => a.indexOf(p) === i);
+  let lastError: Error | null = null;
+
+  for (const pagePath of candidates) {
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        if (attempt > 0) await sleep(RETRY_DELAY * Math.pow(2, attempt - 1));
+        const t = withTimeout(AJAX_TIMEOUT);
+        const pageRes = await fetch(`${config.baseurl}${pagePath}`, {
+          headers: {
+            'User-Agent': ua,
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+            Referer: `${config.baseurl}/`,
+          },
+          signal: t.signal,
+        });
+        t.done();
+
+        if (!pageRes.ok) {
+          lastError = new Error(`Session bootstrap failed: HTTP ${pageRes.status}`);
+          continue;
+        }
+
+        const html = await pageRes.text();
+        const token = html.match(TOKEN_RE)?.[1];
+        if (!token) {
+          lastError = new Error('Session bootstrap failed: no page token found');
+          continue;
+        }
+
+        const rawCookies =
+          typeof (pageRes.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie ===
+          'function'
+            ? (pageRes.headers as Headers & { getSetCookie: () => string[] }).getSetCookie()
+            : [];
+        const cookie = rawCookies.map(c => c.split(';')[0].trim()).join('; ');
+
+        cachedToken = token;
+        cachedCookie = cookie;
+        return { token, cookie, referer: pagePath };
+      } catch (error: unknown) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        if (lastError.name === 'AbortError') {
+          lastError = new Error('Request timeout - the external API took too long to respond');
+        }
+      }
+    }
+  }
+
+  // Fall back to cached values if available
+  if (cachedToken) {
+    return { token: cachedToken, cookie: cachedCookie || '', referer: preferred };
+  }
+
+  throw lastError || new Error('Session bootstrap failed');
+};
+
 /** Token-protected JSON ajax (`/ajax/episodes`, `/ajax/server`, …). */
 export const siteAjax = async <T>(ajaxPath: string, refererPath: string = '/home'): Promise<T> => {
-  const page = withTimeout(AJAX_TIMEOUT);
-  const pageRes = await fetch(`${config.baseurl}${refererPath}`, {
-    headers: {
-      'User-Agent': ua,
-      Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      Referer: `${config.baseurl}/home`,
-    },
-    signal: page.signal,
-  });
-  page.done();
-
-  if (!pageRes.ok) throw new Error(`Session bootstrap failed: HTTP ${pageRes.status}`);
-
-  const html = await pageRes.text();
-  const token = html.match(TOKEN_RE)?.[1];
-  if (!token) throw new Error('Session bootstrap failed: no page token found');
-
-  const rawCookies =
-    typeof (pageRes.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie ===
-    'function'
-      ? (pageRes.headers as Headers & { getSetCookie: () => string[] }).getSetCookie()
-      : [];
-  const cookie = rawCookies.map(c => c.split(';')[0].trim()).join('; ');
+  const { token, cookie, referer } = await bootstrapToken(refererPath);
 
   const ajax = withTimeout(AJAX_TIMEOUT);
   const res = await fetch(`${config.baseurl}${ajaxPath}`, {
     headers: {
       'User-Agent': ua,
       Accept: 'application/json',
-      Referer: `${config.baseurl}${refererPath}`,
+      Referer: `${config.baseurl}${referer}`,
+      Origin: config.baseurl,
       'X-Requested-With': 'XMLHttpRequest',
       'X-Page-Token': token,
       ...(cookie ? { Cookie: cookie } : {}),

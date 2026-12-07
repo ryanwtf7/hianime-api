@@ -67,7 +67,7 @@ export const getEpisodes = async (id: string): Promise<Episode[]> => {
   let data: EpisodesAjaxResponse;
   try {
     data = await siteAjax<EpisodesAjaxResponse>(
-      `/ajax/episodes?animeId=${encodeURIComponent(animeNumId(id))}`,
+      `/ajax/episodes?id=${encodeURIComponent(animeNumId(id))}`,
       `/watch/${id}?ep=1`
     );
   } catch (err: unknown) {

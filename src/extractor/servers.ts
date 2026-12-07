@@ -109,7 +109,7 @@ export const getServers = async (
   let payload: ServerPayload;
   try {
     payload = await siteAjax<ServerPayload>(
-      `/ajax/server?episodeId=${encodeURIComponent(episodeId)}&sub=${sub}&dub=${dub}`
+      `/ajax/server?ep=${encodeURIComponent(episodeId)}&sub=${sub}&dub=${dub}`
     );
   } catch (err: unknown) {
     throw new validationError(

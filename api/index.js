@@ -183,7 +183,7 @@ var filter_default = filterOptions;
 
 // src/config.ts
 var config = {
-  baseurl: "https://zanix.tr",
+  baseurl: "https://hinime-proxy.6ickzone.workers.dev",
   origin: "*",
   port: 5e3,
   headers: {
@@ -253,29 +253,63 @@ var getHtml = async (endpoint, options = {}) => {
   }
   return { success: false, message: lastError?.message || "Unknown error occurred" };
 };
+var TOKEN_PAGES = ["/watch/naruto-11?ep=1", "/naruto-11", "/home"];
+var cachedToken = null;
+var cachedCookie = null;
+var bootstrapToken = async (preferred) => {
+  const candidates = [preferred, ...TOKEN_PAGES].filter((p, i, a) => a.indexOf(p) === i);
+  let lastError = null;
+  for (const pagePath of candidates) {
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+      try {
+        if (attempt > 0) await sleep(RETRY_DELAY * Math.pow(2, attempt - 1));
+        const t = withTimeout(AJAX_TIMEOUT);
+        const pageRes = await fetch(`${config_default.baseurl}${pagePath}`, {
+          headers: {
+            "User-Agent": ua,
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            Referer: `${config_default.baseurl}/`
+          },
+          signal: t.signal
+        });
+        t.done();
+        if (!pageRes.ok) {
+          lastError = new Error(`Session bootstrap failed: HTTP ${pageRes.status}`);
+          continue;
+        }
+        const html = await pageRes.text();
+        const token = html.match(TOKEN_RE)?.[1];
+        if (!token) {
+          lastError = new Error("Session bootstrap failed: no page token found");
+          continue;
+        }
+        const rawCookies = typeof pageRes.headers.getSetCookie === "function" ? pageRes.headers.getSetCookie() : [];
+        const cookie = rawCookies.map((c) => c.split(";")[0].trim()).join("; ");
+        cachedToken = token;
+        cachedCookie = cookie;
+        return { token, cookie, referer: pagePath };
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        if (lastError.name === "AbortError") {
+          lastError = new Error("Request timeout - the external API took too long to respond");
+        }
+      }
+    }
+  }
+  if (cachedToken) {
+    return { token: cachedToken, cookie: cachedCookie || "", referer: preferred };
+  }
+  throw lastError || new Error("Session bootstrap failed");
+};
 var siteAjax = async (ajaxPath, refererPath = "/home") => {
-  const page = withTimeout(AJAX_TIMEOUT);
-  const pageRes = await fetch(`${config_default.baseurl}${refererPath}`, {
-    headers: {
-      "User-Agent": ua,
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-      Referer: `${config_default.baseurl}/home`
-    },
-    signal: page.signal
-  });
-  page.done();
-  if (!pageRes.ok) throw new Error(`Session bootstrap failed: HTTP ${pageRes.status}`);
-  const html = await pageRes.text();
-  const token = html.match(TOKEN_RE)?.[1];
-  if (!token) throw new Error("Session bootstrap failed: no page token found");
-  const rawCookies = typeof pageRes.headers.getSetCookie === "function" ? pageRes.headers.getSetCookie() : [];
-  const cookie = rawCookies.map((c) => c.split(";")[0].trim()).join("; ");
+  const { token, cookie, referer } = await bootstrapToken(refererPath);
   const ajax = withTimeout(AJAX_TIMEOUT);
   const res = await fetch(`${config_default.baseurl}${ajaxPath}`, {
     headers: {
       "User-Agent": ua,
       Accept: "application/json",
-      Referer: `${config_default.baseurl}${refererPath}`,
+      Referer: `${config_default.baseurl}${referer}`,
+      Origin: config_default.baseurl,
       "X-Requested-With": "XMLHttpRequest",
       "X-Page-Token": token,
       ...cookie ? { Cookie: cookie } : {}
@@ -818,7 +852,7 @@ var getEpisodes = async (id) => {
   let data;
   try {
     data = await siteAjax(
-      `/ajax/episodes?animeId=${encodeURIComponent(animeNumId(id))}`,
+      `/ajax/episodes?id=${encodeURIComponent(animeNumId(id))}`,
       `/watch/${id}?ep=1`
     );
   } catch (err) {
@@ -883,7 +917,7 @@ var getServers = async (episodeId, type, ani, mal, fx) => {
   let payload;
   try {
     payload = await siteAjax(
-      `/ajax/server?episodeId=${encodeURIComponent(episodeId)}&sub=${sub}&dub=${dub}`
+      `/ajax/server?ep=${encodeURIComponent(episodeId)}&sub=${sub}&dub=${dub}`
     );
   } catch (err) {
     throw new validationError(
