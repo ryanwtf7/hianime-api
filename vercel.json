@@ -7,5 +7,5 @@
     }
   ],
   "outputDirectory": "public",
-  "buildCommand": "npm run vercel-build && rm -f api/index.ts"
+  "buildCommand": "echo \"hinime: api/index.ts is built by Vercel\""
 }
