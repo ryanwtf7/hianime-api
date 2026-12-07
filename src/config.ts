@@ -1,5 +1,5 @@
 const config = {
-  baseurl: 'https://zanix.tr',
+  baseurl: 'https://hinime-proxy.6ickzone.workers.dev',
   origin: '*',
   port: 5000,
 
