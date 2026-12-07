@@ -1,0 +1,51 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-rgb: 32 31 49;
+  --panel-rgb: 43 42 60;
+  --panel2-rgb: 38 37 54;
+  --text-rgb: 245 243 250;
+  --muted-rgb: 168 165 189;
+  --border-rgb: 56 54 80;
+  --bg: rgb(var(--bg-rgb));
+  --panel: rgb(var(--panel-rgb));
+  color-scheme: dark;
+}
+
+html.light {
+  --bg-rgb: 246 243 249;
+  --panel-rgb: 255 255 255;
+  --panel2-rgb: 240 235 244;
+  --text-rgb: 26 25 36;
+  --muted-rgb: 108 104 128;
+  --border-rgb: 226 219 233;
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: rgb(var(--text-rgb));
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.light .poster-frame {
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+html {
+  scrollbar-color: rgb(var(--border-rgb)) transparent;
+}
