@@ -22,6 +22,7 @@
     "vercel-build": "ncc build api/index.ts -o api"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
     "cheerio": "^1.2.0",
     "hono": "^4.13.18"
   },
