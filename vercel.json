@@ -6,5 +6,6 @@
       "destination": "/api/index"
     }
   ],
-  "buildCommand": "npm run vercel-build"
+  "outputDirectory": "public",
+  "buildCommand": "npm run vercel-build && rm -f api/index.ts"
 }
