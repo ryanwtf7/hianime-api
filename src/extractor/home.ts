@@ -59,8 +59,13 @@ export const extractHomepage = (html: string): HomePage => {
       null;
 
     const titles = $(el).find('.desi-head-title');
-    obj.title = titles.text().trim() || null;
-    obj.alternativeTitle = titles.attr('data-jname') || null;
+    obj.title =
+      titles.attr('data-title') ||
+      titles.text().trim() ||
+      titles.attr('data-jname') ||
+      titles.attr('data-jp') ||
+      null;
+    obj.alternativeTitle = titles.attr('data-jname') || titles.attr('data-jp') || null;
 
     obj.synopsis = $(el).find('.desi-description').text().trim();
 
@@ -114,8 +119,14 @@ export const extractHomepage = (html: string): HomePage => {
         };
         const titleEl = $(item).find('.film-detail .film-name a');
         obj.title =
-          titleEl.attr('title') || titleEl.attr('data-title') || titleEl.text().trim() || null;
-        obj.alternativeTitle = titleEl.attr('data-jname') || null;
+          titleEl.attr('title') ||
+          titleEl.attr('data-title') ||
+          titleEl.attr('data-en') ||
+          titleEl.text().trim() ||
+          titleEl.attr('data-jname') ||
+          titleEl.attr('data-jp') ||
+          null;
+        obj.alternativeTitle = titleEl.attr('data-jname') || titleEl.attr('data-jp') || null;
         obj.id = titleEl.attr('href')?.split('?')[0].split('/').at(-1) || null;
 
         obj.poster =
@@ -166,14 +177,32 @@ export const extractHomepage = (html: string): HomePage => {
         };
         const titleEl = $(item).find('.film-detail .film-name .dynamic-name');
         obj.title =
-          titleEl.attr('title') || titleEl.attr('data-title') || titleEl.text().trim() || null;
-        obj.alternativeTitle = titleEl.attr('data-jname') || null;
+          titleEl.attr('title') ||
+          titleEl.attr('data-title') ||
+          titleEl.text().trim() ||
+          titleEl.attr('data-jname') ||
+          titleEl.attr('data-jp') ||
+          $(item).find('.film-poster img').attr('alt') ||
+          null;
+        obj.alternativeTitle = titleEl.attr('data-jname') || titleEl.attr('data-jp') || null;
         obj.id = titleEl.attr('href')?.split('?')[0].split('/').at(-1) || null;
 
         obj.poster =
           $(item).find('.film-poster img').attr('data-src') ||
           $(item).find('.film-poster img').attr('src') ||
           null;
+
+        const infoItems = $(item)
+          .find('.fd-infor .fdi-item')
+          .map((_, infoEl) => $(infoEl).text().trim())
+          .get()
+          .filter(Boolean);
+        const typeItem = infoItems.find(t =>
+          /^(tv|tv[_ ]?short|movie|ova|ona|special|music|pv|unknown)$/i.test(t)
+        );
+        const durationItem = infoItems.find(t => /^\d+(?:\.\d+)?\s*(?:m|min|h|hr)$/i.test(t));
+        obj.type = typeItem || null;
+        obj.duration = durationItem || null;
 
         const episodesEl = $(item).find('.film-poster .tick');
         obj.episodes.sub = Number($(episodesEl).find('.tick-sub').text()) || null;
@@ -198,6 +227,9 @@ export const extractHomepage = (html: string): HomePage => {
       const current = response[normalizedDataType] as unknown;
       if (Array.isArray(current) && current.length > 0) return;
       (response[normalizedDataType] as AnimeFeatured[]) = data as AnimeFeatured[];
+      if (normalizedDataType === 'newAdded' && response.latestEpisode.length === 0) {
+        response.latestEpisode = data as AnimeFeatured[];
+      }
     }
   });
 

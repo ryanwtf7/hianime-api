@@ -1,4 +1,5 @@
-import { getPlayerHosts, PlayerHosts, siteAjax } from '../fetch';
+import { load } from 'cheerio';
+import { siteAjax } from '../fetch';
 import { validationError } from '../utils/errors';
 
 export type ServerType = 'sub' | 'dub';
@@ -13,6 +14,9 @@ export interface ServerPayload {
   sub?: ServerJson[];
   dub?: ServerJson[];
   raw?: ServerJson[];
+  status?: number;
+  result?: string;
+  success?: boolean;
 }
 
 export interface ServerEntry {
@@ -27,61 +31,59 @@ export interface ServersResponse {
   servers: ServerEntry[];
 }
 
-export const buildEmbedUrl = (
-  hosts: PlayerHosts,
-  serverName: string,
-  episodeId: string,
-  type: ServerType,
-  aniId?: string | null,
-  malId?: string | null,
-  fxId?: string | null,
-  episodeNumber?: number
-): string => {
-  const { flixera, cdn, zcdn } = hosts;
-  let base = '';
-  let useFlixeraQuery = false;
+const buildPlayerUrl = (base: string): string => {
+  const useZanixQuery = base.includes('zanixcloud.blog');
+  const sep = base.includes('?') ? '&' : '?';
+  return useZanixQuery
+    ? `${base}${sep}autoplay=0&skipintro=0&skipoutro=0`
+    : `${base}${sep}k=1&autoPlay=0&skipIntro=0&skipOutro=0`;
+};
 
-  if (serverName === 's-1') {
-    useFlixeraQuery = true;
-    if (aniId) base = `${flixera}/embed/ani/${aniId}/${type}`;
-    else if (malId) base = `${flixera}/embed/mal/${malId}/${type}`;
-    else if (fxId) base = `${flixera}/embed/${fxId}`;
-    else base = `${flixera}/embed/ani/${episodeId}/${type}`;
-  } else if (serverName === 's-2') {
-    useFlixeraQuery = true;
-    base = `${zcdn}/e/${episodeId}/${type}`;
-  } else if (serverName === 's-3') {
-    if (aniId) base = `${cdn}/embed/hd-2/ani/${aniId}/${type}`;
-    else if (malId) base = `${cdn}/embed/hd-2/mal/${malId}/${type}`;
-    else base = `${cdn}/embed/hd-2/${episodeId}/${type}`;
-  } else if (serverName === 's-4') {
-    const aniBits = String(aniId || '').split('/');
-    const malBits = String(malId || '').split('/');
-    const epNum = parseInt(aniBits[1] || malBits[1] || String(episodeNumber || 1), 10) || 1;
-    if (aniBits[0]) base = `${cdn}/embed/ani/${aniBits[0]}/${epNum}/hsub`;
-    else if (malBits[0]) base = `${cdn}/embed/mal/${malBits[0]}/${epNum}/hsub`;
-    else base = `${cdn}/embed/hd-1/${episodeId}/hsub`;
-  } else {
-    useFlixeraQuery = true;
-    if (aniId) base = `${flixera}/embed/ani/${aniId}/${type}`;
-    else if (malId) base = `${flixera}/embed/mal/${malId}/${type}`;
-    else base = `${flixera}/embed/ani/${episodeId}/${type}`;
+const decodeEmbed = (value: string): string => {
+  try {
+    return Buffer.from(value, 'base64').toString('utf8').trim();
+  } catch {
+    return '';
   }
+};
 
-  return useFlixeraQuery
-    ? `${base}?autoplay=0&skipintro=0&skipoutro=0`
-    : `${base}?k=1&autoPlay=0&skipIntro=0&skipOutro=0`;
+export const extractServersFromHtml = (
+  html: string,
+  episodeId: string,
+  type: ServerType
+): ServersResponse => {
+  const $ = load(html);
+  const servers: ServerEntry[] = [];
+  $('.btn-server').each((_, el) => {
+    const btn = $(el);
+    let btnType = btn.attr('data-server-type');
+    if (!btnType) {
+      const blockClass = btn.closest('.ps_-block').attr('class') || '';
+      btnType = blockClass.match(/ps_-block-(sub|dub|raw)\b/)?.[1];
+    }
+    if (btnType && btnType !== type) return;
+    const base = decodeEmbed(btn.attr('data-embed') || '');
+    if (!base) return;
+    servers.push({
+      serverName: btn.attr('data-server-name') || null,
+      serverId: btn.attr('data-server-id') || null,
+      iframe: buildPlayerUrl(base),
+    });
+  });
+  return { episodeId, type, servers };
 };
 
 export const extractServers = (
-  payload: ServerPayload,
+  payload: ServerPayload | string,
   episodeId: string,
-  type: ServerType,
-  hosts: PlayerHosts,
-  aniId?: string | null,
-  malId?: string | null,
-  fxId?: string | null
+  type: ServerType
 ): ServersResponse => {
+  if (typeof payload === 'string') {
+    return extractServersFromHtml(payload, episodeId, type);
+  }
+  if (payload && typeof payload.result === 'string') {
+    return extractServersFromHtml(payload.result, episodeId, type);
+  }
   const list =
     (type === 'dub' ? payload.dub : type === 'sub' ? payload.sub : payload.raw) ||
     payload.sub ||
@@ -92,30 +94,28 @@ export const extractServers = (
     servers: list.map(entry => ({
       serverName: entry.serverName || null,
       serverId: entry.serverId || null,
-      iframe: buildEmbedUrl(hosts, entry.serverName || '', episodeId, type, aniId, malId, fxId),
+      iframe: '',
     })),
   };
 };
 
-export const getServers = async (
-  episodeId: string,
-  type: ServerType,
-  ani?: string | null,
-  mal?: string | null,
-  fx?: string | null
-): Promise<ServersResponse> => {
-  const sub = type === 'sub' ? 1 : 0;
-  const dub = type === 'dub' ? 1 : 0;
+export const getServers = async (episodeId: string, type: ServerType): Promise<ServersResponse> => {
   let payload: ServerPayload;
   try {
-    payload = await siteAjax<ServerPayload>(
-      `/ajax/server?episodeId=${encodeURIComponent(episodeId)}&sub=${sub}&dub=${dub}`
-    );
+    payload = await siteAjax<ServerPayload>(`/ajax/server?ep=${encodeURIComponent(episodeId)}`);
   } catch (err: unknown) {
     throw new validationError(
       err instanceof Error ? err.message : 'make sure the episodeId is correct'
     );
   }
-  const hosts = await getPlayerHosts();
-  return extractServers(payload, episodeId, type, hosts, ani, mal, fx);
+  if (payload && payload.status !== undefined && payload.status !== 200) {
+    throw new validationError('make sure the episodeId is correct');
+  }
+  if (payload && payload.success === false) {
+    throw new validationError('make sure the episodeId is correct');
+  }
+  if (payload && typeof payload.result === 'string') {
+    return extractServersFromHtml(payload.result, episodeId, type);
+  }
+  return { episodeId, type, servers: [] };
 };

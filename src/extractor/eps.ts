@@ -1,3 +1,4 @@
+import { load } from 'cheerio';
 import { animeNumId, siteAjax } from '../fetch';
 import { validationError } from '../utils/errors';
 
@@ -9,11 +10,6 @@ export interface Episode {
   episodeNumber: number;
   sub: boolean;
   dub: boolean;
-  embedId: string | null;
-  aniId: string | null;
-  malId: string | null;
-  fxSub: string | null;
-  fxDub: string | null;
 }
 
 export interface EpisodeJson {
@@ -24,20 +20,57 @@ export interface EpisodeJson {
   alternativeTitle?: string | null;
   sub?: boolean;
   dub?: boolean;
-  embed_id?: string | number;
-  ani?: string;
-  mal?: string;
   filler?: boolean;
-  flixera?: { sub?: string; dub?: string };
 }
 
 interface EpisodesAjaxResponse {
-  success: boolean;
-  episodes: EpisodeJson[];
+  success?: boolean;
+  status?: number;
+  result?: string;
+  episodes?: EpisodeJson[];
 }
 
-export const extractEpisodes = (episodes: EpisodeJson[]): Episode[] => {
-  if (!Array.isArray(episodes)) return [];
+export const extractEpisodesFromHtml = (html: string): Episode[] => {
+  const $ = load(html);
+  const out: Episode[] = [];
+  $('.ssl-item').each((i, el) => {
+    const a = $(el);
+    const titleEl = a.find('.ep-name').first();
+    const num = Number(a.attr('data-number')) || Number(a.find('.ssli-order').text()) || i + 1;
+    const title =
+      titleEl.attr('data-title') ||
+      titleEl.attr('title') ||
+      titleEl.text().trim() ||
+      a.attr('title') ||
+      null;
+    const alternativeTitle =
+      titleEl.attr('data-jname') || titleEl.attr('data-alternativeTitle') || null;
+    out.push({
+      title,
+      alternativeTitle,
+      id: a.attr('data-id') || null,
+      isFiller: a.hasClass('ssl-item-filler') || a.find('.ssli-filler').length > 0,
+      episodeNumber: num,
+      sub: a.attr('data-sub') === '1',
+      dub: a.attr('data-dub') === '1',
+    });
+  });
+  return out;
+};
+
+export const extractEpisodes = (
+  episodes: EpisodeJson[] | string | EpisodesAjaxResponse
+): Episode[] => {
+  if (typeof episodes === 'string') return extractEpisodesFromHtml(episodes);
+  if (!Array.isArray(episodes)) {
+    if (episodes && typeof episodes === 'object') {
+      if (typeof episodes.result === 'string') return extractEpisodesFromHtml(episodes.result);
+      if (Array.isArray(episodes.episodes)) {
+        return extractEpisodes(episodes.episodes);
+      }
+    }
+    return [];
+  }
   return episodes.map((ep, i) => {
     const num = typeof ep.number === 'number' ? ep.number : i + 1;
     const title = ep.titles?.en || (typeof ep.title === 'string' ? ep.title : null) || null;
@@ -54,11 +87,6 @@ export const extractEpisodes = (episodes: EpisodeJson[]): Episode[] => {
       episodeNumber: num,
       sub: Boolean(ep.sub),
       dub: Boolean(ep.dub),
-      embedId: ep.embed_id !== undefined && ep.embed_id !== null ? String(ep.embed_id) : null,
-      aniId: ep.ani || null,
-      malId: ep.mal || null,
-      fxSub: ep.flixera?.sub || null,
-      fxDub: ep.flixera?.dub || null,
     };
   });
 };
@@ -67,15 +95,21 @@ export const getEpisodes = async (id: string): Promise<Episode[]> => {
   let data: EpisodesAjaxResponse;
   try {
     data = await siteAjax<EpisodesAjaxResponse>(
-      `/ajax/episodes?animeId=${encodeURIComponent(animeNumId(id))}`,
-      `/watch/${id}?ep=1`
+      `/ajax/episodes?id=${encodeURIComponent(animeNumId(id))}`,
+      `/watch/${id}`
     );
   } catch (err: unknown) {
     throw new validationError(err instanceof Error ? err.message : 'make sure the id is correct', {
       validIdEX: 'one-piece-12',
     });
   }
-  if (!data.success || !Array.isArray(data.episodes)) {
+  if (data.status !== undefined && data.status !== 200) {
+    throw new validationError('make sure the id is correct', { validIdEX: 'one-piece-12' });
+  }
+  if (typeof data.result === 'string') {
+    return extractEpisodesFromHtml(data.result);
+  }
+  if (data.success === false || !Array.isArray(data.episodes)) {
     throw new validationError('make sure the id is correct', { validIdEX: 'one-piece-12' });
   }
   return extractEpisodes(data.episodes);

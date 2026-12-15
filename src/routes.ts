@@ -17,7 +17,7 @@ import { getServers, ServerType } from './extractor/servers';
 import { getCharacters } from './extractor/chars';
 import { extractCharacterDetail } from './extractor/char';
 import { extractNews } from './extractor/news';
-import { extractSchedule, ScheduledAnime, ScheduleJson } from './extractor/sched';
+import { extractSchedule, ScheduledAnime } from './extractor/sched';
 import { extractNextEpisodeSchedule, NextEpisodeScheduleJson } from './extractor/next';
 import { extractSuggestions, SuggestionAjaxResponse } from './extractor/suggest';
 import { extractTopSearch } from './extractor/top';
@@ -66,8 +66,6 @@ const GENRES = [
   'supernatural',
   'thriller',
   'vampire',
-  'yaoi',
-  'yuri',
 ];
 
 const LIST_QUERIES = [
@@ -88,7 +86,6 @@ const LIST_QUERIES = [
   'ova',
   'ona',
   'special',
-  'events',
 ];
 
 router.get(
@@ -120,9 +117,17 @@ router.get(
     const dateParam = c.req.query('date');
     let startDate = today;
     if (dateParam) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+        throw new validationError('Invalid date format. Use YYYY-MM-DD');
+      }
       const [year, month, day] = dateParam.split('-').map(Number);
       startDate = new Date(year, month - 1, day);
-      if (isNaN(startDate.getTime())) {
+      if (
+        isNaN(startDate.getTime()) ||
+        startDate.getFullYear() !== year ||
+        startDate.getMonth() !== month - 1 ||
+        startDate.getDate() !== day
+      ) {
         throw new validationError('Invalid date format. Use YYYY-MM-DD');
       }
     }
@@ -143,8 +148,8 @@ router.get(
           if (!result.success || !result.data) throw new Error(result.message || 'Failed to fetch');
           const jsonData = JSON.parse(result.data) as Record<string, unknown>;
           const byData = jsonData.data as Record<string, unknown> | undefined;
-          const items = (jsonData[date] || byData?.[date] || []) as ScheduleJson[];
-          return { date, shows: extractSchedule(items) };
+          const dated = jsonData[date] || byData?.[date];
+          return { date, shows: extractSchedule(dated ?? jsonData) };
         } catch {
           return { date, shows: [] as ScheduledAnime[] };
         }
@@ -223,8 +228,8 @@ router.get(
     const keyword = c.req.query('keyword') || null;
     const page = c.req.query('page') || '1';
     if (!keyword) throw new validationError('query is required');
-    const noSpaceKeyword = keyword.trim().toLowerCase().replace(/\s+/g, '+');
-    const result = await getHtml(`/search?keyword=${noSpaceKeyword}&page=${page}`);
+    const encodedKeyword = encodeURIComponent(keyword.trim());
+    const result = await getHtml(`/search?keyword=${encodedKeyword}&page=${page}`);
     if (!result.success || !result.data) {
       throw new validationError(result.message || 'make sure given endpoint is correct');
     }
@@ -258,12 +263,12 @@ router.get(
     } = c.req.query();
 
     if (keyword) {
-      const noSpaceKeyword = keyword.trim().replace(/\s+/g, '+');
+      const encodedKeyword = encodeURIComponent(keyword.trim());
       const pageNum = Number(page) || 1;
       const url =
         pageNum > 1
-          ? `/search?keyword=${encodeURIComponent(noSpaceKeyword)}&page=${pageNum}`
-          : `/search?keyword=${encodeURIComponent(noSpaceKeyword)}`;
+          ? `/search?keyword=${encodedKeyword}&page=${pageNum}`
+          : `/search?keyword=${encodedKeyword}`;
       const result = await getHtml(url);
       if (!result.success || !result.data) {
         throw new validationError(result.message || 'something went wrong will queries');
@@ -290,15 +295,13 @@ router.get(
         .filter((n): n is string => typeof n === 'string');
       if (names.length > 0) params.set('genres', names.join(','));
     }
-    const setDate = (value: string, prefix: 's' | 'e') => {
+    const setDate = (value: string, key: 'start_date' | 'end_date') => {
       const [y, m, d] = value.split('-').map(Number);
       if (!y || !m || !d) return;
-      params.set(`${prefix}y`, String(y));
-      params.set(`${prefix}m`, String(m));
-      params.set(`${prefix}d`, String(d));
+      params.set(key, `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`);
     };
-    if (start_date) setDate(start_date, 's');
-    if (end_date) setDate(end_date, 'e');
+    if (start_date) setDate(start_date, 'start_date');
+    if (end_date) setDate(end_date, 'end_date');
     params.set('page', String(Number(page) || 1));
 
     const result = await getHtml(`/ajax/filter?${params.toString()}`);
@@ -314,8 +317,8 @@ router.get(
   handler(async (c: Context) => {
     const keyword = c.req.query('keyword') || null;
     if (!keyword) throw new validationError('query is required');
-    const noSpaceKeyword = keyword.trim().replace(/\s+/g, '+');
-    const result = await getHtml(`/ajax/search?keyword=${encodeURIComponent(noSpaceKeyword)}`);
+    const encodedKeyword = encodeURIComponent(keyword.trim());
+    const result = await getHtml(`/ajax/search?keyword=${encodedKeyword}`);
     if (!result.success || !result.data) {
       throw new validationError(result.message || 'suggestion not found');
     }
@@ -339,8 +342,9 @@ router.get(
     const id = c.req.param('id');
     if (!id) throw new validationError('id is required');
     // accept 4314 | character:4314 | character/4314 | people:7111
-    const path =
+    const rawPath =
       id.includes(':') || id.includes('/') ? `/${id.replace(':', '/')}` : `/character/${id}`;
+    const path = rawPath.replace(/^\/actors\//, '/people/');
     const result = await getHtml(path);
     if (!result.success || !result.data) {
       throw new validationError(result.message || 'make sure given endpoint is correct');
@@ -365,13 +369,7 @@ router.get(
     if (!episodeId) throw new validationError('episodeId is required');
     const type = (c.req.query('type') || 'sub').toLowerCase();
     if (type !== 'sub' && type !== 'dub') throw new validationError('type must be sub or dub');
-    return getServers(
-      episodeId,
-      type as ServerType,
-      c.req.query('ani') || null,
-      c.req.query('mal') || null,
-      c.req.query('fx') || null
-    );
+    return getServers(episodeId, type as ServerType);
   })
 );
 

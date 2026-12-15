@@ -68,8 +68,6 @@ const filterOptions = {
     'supernatural',
     'thriller',
     'vampire',
-    'yaoi',
-    'yuri',
   ],
 };
 

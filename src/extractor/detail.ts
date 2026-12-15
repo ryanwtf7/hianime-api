@@ -39,8 +39,7 @@ export const extractDetailpage = (html: string): DetailAnime => {
   };
 
   const main = $('#ani_detail .anis-content');
-  const moreSeasons = $('#main-content .block_area-seasons');
-  const relatedAndMostPopular = $('#main-sidebar .block_area');
+  const moreSeasons = $('.block_area-seasons');
   const recommended = $(
     '.block_area.block_area_category .tab-content .block_area-content .film_list-wrap .flw-item'
   );
@@ -49,7 +48,10 @@ export const extractDetailpage = (html: string): DetailAnime => {
     main.find('.film-poster .film-poster-img').attr('src') ||
     main.find('.film-poster .film-poster-img').attr('data-src') ||
     null;
-  obj.is18Plus = Boolean(main.find('.film-poster .tick-rate').length > 0);
+  obj.is18Plus = Boolean(
+    main.find('.film-poster .tick-rate, .film-poster .tick-age, .film-poster .tick-item.tick-age')
+      .length > 0
+  );
 
   const titleEl = main.find('.anisc-detail .film-name');
   obj.title = titleEl.text().trim() || null;
@@ -133,85 +135,133 @@ export const extractDetailpage = (html: string): DetailAnime => {
   });
 
   if (moreSeasons.length) {
-    $(moreSeasons)
-      .find('.os-list .os-item')
-      .each((i, el) => {
+    const seasonCards = moreSeasons.find(
+      '.seasons-grid-responsive .season-item-card, .season-item-card'
+    );
+    if (seasonCards.length) {
+      seasonCards.each((i, el) => {
+        const card = $(el);
+        const titleEl = card.find('.season-title');
+        const img = card.find('.season-bg, img').first();
+        const href = card.attr('href') || '';
         const innerObj: Season = {
-          title: null,
-          alternativeTitle: null,
-          id: null,
-          poster: null,
-          isActive: false,
+          title: card.attr('title') || titleEl.attr('data-title') || titleEl.text().trim() || null,
+          alternativeTitle: titleEl.attr('data-jname') || titleEl.text().trim() || null,
+          id: href.split('?')[0].split('/').filter(Boolean).pop() || null,
+          poster: img.attr('src') || img.attr('data-src') || null,
+          isActive: card.hasClass('active') || titleEl.hasClass('active'),
         };
-        innerObj.title = $(el).attr('title') || null;
-        innerObj.id = $(el).attr('href')?.split('/').pop() || null;
-        innerObj.alternativeTitle = $(el).find('.title').text();
-        const posterStyle = $(el).find('.season-poster').attr('style');
-
-        if (posterStyle) {
-          const match = posterStyle.match(/url\((['"])?(.*?)\1\)/);
-          innerObj.poster = match ? match[2] : null;
-        }
-
-        innerObj.isActive = $(el).hasClass('active');
-
         obj.moreSeasons.push(innerObj);
       });
+    } else {
+      $(moreSeasons)
+        .find('.os-list .os-item')
+        .each((i, el) => {
+          const innerObj: Season = {
+            title: null,
+            alternativeTitle: null,
+            id: null,
+            poster: null,
+            isActive: false,
+          };
+          innerObj.title = $(el).attr('title') || null;
+          innerObj.id = $(el).attr('href')?.split('/').pop() || null;
+          innerObj.alternativeTitle = $(el).find('.title').text();
+          const posterStyle = $(el).find('.season-poster').attr('style');
+
+          if (posterStyle) {
+            const match = posterStyle.match(/url\((['"])?(.*?)\1\)/);
+            innerObj.poster = match ? match[2] : null;
+          }
+
+          innerObj.isActive = $(el).hasClass('active');
+
+          obj.moreSeasons.push(innerObj);
+        });
+    }
   }
 
-  const extractRelatedAndMostPopular = (index: number, array: AnimeFeatured[]) => {
-    relatedAndMostPopular
-      .eq(index)
-      .find('.cbox .ulclear li')
-      .each((i, el) => {
-        const innerObj: AnimeFeatured = {
-          title: null,
-          alternativeTitle: null,
-          id: null,
-          poster: null,
-          type: null,
-          episodes: {
-            sub: null,
-            dub: null,
-            eps: null,
-          },
-        };
+  const extractRelatedList = (block: ReturnType<typeof $>, array: AnimeFeatured[]) => {
+    block.find('.cbox .ulclear li, .anif-block-ul .ulclear li').each((i, el) => {
+      const innerObj: AnimeFeatured = {
+        title: null,
+        alternativeTitle: null,
+        id: null,
+        poster: null,
+        type: null,
+        episodes: {
+          sub: null,
+          dub: null,
+          eps: null,
+        },
+      };
 
-        const titleEl = $(el).find('.film-name .dynamic-name');
-        innerObj.title = titleEl.text().trim() || null;
-        innerObj.alternativeTitle = titleEl.attr('data-jname') || null;
-        innerObj.id = titleEl.attr('href')?.split('/').pop() || null;
+      const titleEl = $(el).find('.film-name .dynamic-name, .film-name a').first();
+      innerObj.title =
+        titleEl.attr('title') ||
+        titleEl.attr('data-title') ||
+        titleEl.text().trim() ||
+        titleEl.attr('data-jname') ||
+        titleEl.attr('data-jp') ||
+        null;
+      innerObj.alternativeTitle = titleEl.attr('data-jname') || titleEl.attr('data-jp') || null;
+      const href = titleEl.attr('href') || '';
+      innerObj.id = href.split('?')[0].split('/').filter(Boolean).pop() || null;
 
-        const infor = $(el).find('.fd-infor .tick');
+      const infor = $(el).find('.fd-infor .tick').first();
+      const fdiItem = $(el)
+        .find('.fd-infor .fdi-item')
+        .filter((__, itemEl) => {
+          return !$(itemEl).hasClass('tick-sub') && !$(itemEl).hasClass('tick-dub');
+        })
+        .first();
+      if (fdiItem.length) {
+        innerObj.type = fdiItem.text().trim() || null;
+      } else {
+        const inforClone = infor.clone();
+        inforClone.find('.tick-item, .tick-sub, .tick-dub, .tick-eps').remove();
+        innerObj.type = inforClone.text().trim() || null;
+      }
 
-        innerObj.type = infor
-          .contents()
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          .filter((i: number, el: any) => {
-            return el.type === 'text' && $(el).text().trim() !== '';
-          })
-          .text()
-          .trim();
+      innerObj.episodes.sub = Number(infor.find('.tick-sub').text()) || null;
+      innerObj.episodes.dub = Number(infor.find('.tick-dub').text()) || null;
 
-        innerObj.episodes.sub = Number(infor.find('.tick-sub').text()) || null;
-        innerObj.episodes.dub = Number(infor.find('.tick-dub').text()) || null;
+      const epsEl = infor.find('.tick-eps').length
+        ? infor.find('.tick-eps').text()
+        : infor.find('.tick-sub').text();
 
-        const epsEl = infor.find('.tick-eps').length
-          ? infor.find('.tick-eps').text()
-          : infor.find('.tick-sub').text();
+      innerObj.episodes.eps = Number(epsEl) || null;
 
-        innerObj.episodes.eps = Number(epsEl) || null;
+      innerObj.poster =
+        $(el).find('.film-poster .film-poster-img').attr('data-src') ||
+        $(el).find('.film-poster .film-poster-img').attr('src') ||
+        $(el).find('.film-poster img').attr('data-src') ||
+        $(el).find('.film-poster img').attr('src') ||
+        null;
 
-        innerObj.poster = $(el).find('.film-poster .film-poster-img').attr('data-src') || null;
-
-        array.push(innerObj);
-      });
+      array.push(innerObj);
+    });
   };
-  if (relatedAndMostPopular.length > 1) {
-    extractRelatedAndMostPopular(0, obj.related);
-    extractRelatedAndMostPopular(1, obj.mostPopular);
-  } else {
-    extractRelatedAndMostPopular(0, obj.mostPopular);
+
+  const relatedBlocks = $('.block_area');
+  let relatedBlock: ReturnType<typeof $> | null = null;
+  let popularBlock: ReturnType<typeof $> | null = null;
+  relatedBlocks.each((i, el) => {
+    const block = $(el);
+    const heading = block.find('.cat-heading').first().text().trim().toLowerCase();
+    if (heading === 'related anime') relatedBlock = block;
+    if (heading === 'most popular') popularBlock = block;
+  });
+  if (relatedBlock) extractRelatedList(relatedBlock, obj.related);
+  if (popularBlock) extractRelatedList(popularBlock, obj.mostPopular);
+  if (!relatedBlock && !popularBlock) {
+    const sidebarBlocks = $('#main-sidebar .block_area');
+    if (sidebarBlocks.length > 1) {
+      extractRelatedList(sidebarBlocks.eq(0), obj.related);
+      extractRelatedList(sidebarBlocks.eq(1), obj.mostPopular);
+    } else if (sidebarBlocks.length === 1) {
+      extractRelatedList(sidebarBlocks.eq(0), obj.mostPopular);
+    }
   }
 
   recommended.each((i: number, el: Element) => {
@@ -231,8 +281,13 @@ export const extractDetailpage = (html: string): DetailAnime => {
     };
     const titleEl = $(el).find('.film-detail .film-name .dynamic-name');
     innerObj.title =
-      titleEl.attr('title') || titleEl.attr('data-title') || titleEl.text().trim() || null;
-    innerObj.alternativeTitle = titleEl.attr('data-jname') || null;
+      titleEl.attr('title') ||
+      titleEl.attr('data-title') ||
+      titleEl.text().trim() ||
+      titleEl.attr('data-jname') ||
+      titleEl.attr('data-jp') ||
+      null;
+    innerObj.alternativeTitle = titleEl.attr('data-jname') || titleEl.attr('data-jp') || null;
     innerObj.id = titleEl.attr('href')?.split('?')[0].split('/').pop() || null;
     innerObj.type = $(el).find('.fd-infor .fdi-item').first().text().trim() || null;
     innerObj.duration =
@@ -244,7 +299,8 @@ export const extractDetailpage = (html: string): DetailAnime => {
       $(el).find('.film-poster .film-poster-img').attr('data-src') ||
       $(el).find('.film-poster .film-poster-img').attr('src') ||
       null;
-    innerObj.is18Plus = $(el).find('.film-poster').has('.tick-rate').length > 0;
+    innerObj.is18Plus =
+      $(el).find('.film-poster').find('.tick-rate, .tick-age, .tick-item.tick-age').length > 0;
 
     innerObj.episodes.sub = Number($(el).find('.film-poster .tick .tick-sub').text()) || null;
     innerObj.episodes.dub = Number($(el).find('.film-poster .tick .tick-dub').text()) || null;
