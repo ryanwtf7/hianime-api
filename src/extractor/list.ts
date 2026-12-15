@@ -39,13 +39,101 @@ export interface ZangetsuFilterJson {
 
 export interface FilterAjaxResponse {
   success?: boolean;
+  status?: number;
+  result?: string;
   data?: ZangetsuFilterJson[];
   page?: number;
   pages?: number;
   total?: number;
 }
 
+const parseFilterItem = ($: ReturnType<typeof load>, el: Element): ListPageAnime => {
+  const obj: ListPageAnime = {
+    title: null,
+    alternativeTitle: null,
+    id: null,
+    poster: null,
+    episodes: {
+      sub: null,
+      dub: null,
+      eps: null,
+    },
+    type: null,
+    duration: null,
+  };
+
+  obj.poster =
+    $(el).find('.film-poster .film-poster-img').attr('data-src') ||
+    $(el).find('.film-poster .film-poster-img').attr('src') ||
+    $(el).find('.film-poster img').attr('data-src') ||
+    $(el).find('.film-poster img').attr('src') ||
+    null;
+  obj.episodes.sub = Number($(el).find('.film-poster .tick .tick-sub').text()) || null;
+  obj.episodes.dub = Number($(el).find('.film-poster .tick .tick-dub').text()) || null;
+
+  const epsText = $(el).find('.film-poster .tick .tick-eps').length
+    ? $(el).find('.film-poster .tick .tick-eps').text()
+    : $(el).find('.film-poster .tick .tick-sub').text();
+  obj.episodes.eps = Number(epsText) || null;
+
+  const titleEl = $(el)
+    .find('.film-detail .film-name .dynamic-name, .film-detail .film-name a')
+    .first();
+
+  obj.title =
+    titleEl.attr('title') ||
+    titleEl.attr('data-title') ||
+    titleEl.text().trim() ||
+    titleEl.attr('data-jname') ||
+    titleEl.attr('data-jp') ||
+    null;
+  obj.alternativeTitle = titleEl.attr('data-jname') || titleEl.attr('data-jp') || null;
+  const href = titleEl.attr('href') || '';
+  const id = href.split('?')[0].split('/').filter(Boolean).pop() || '';
+  obj.id = id.includes('?ref=') ? id.split('?')[0] : id || null;
+
+  const infoItems = $(el)
+    .find('.fd-infor .fdi-item')
+    .map((_, infoEl) => $(infoEl).text().trim())
+    .get()
+    .filter(Boolean);
+  const typeItem = infoItems.find(t =>
+    /^(tv|tv[_ ]?short|movie|ova|ona|special|music|pv|unknown)$/i.test(t)
+  );
+  const durationItem = infoItems.find(t => /^\d+(?:\.\d+)?\s*(?:m|min|h|hr)$/i.test(t));
+  obj.type = typeItem || $(el).find('.fd-infor .fdi-item').first().text().trim() || null;
+  obj.duration =
+    durationItem ||
+    $(el).find('.fd-infor .fdi-duration').text().trim() ||
+    $(el).find('.fd-infor .fdi-item').eq(1).text().trim() ||
+    null;
+
+  return obj;
+};
+
 export const extractFilterResults = (json: FilterAjaxResponse): ListPageResponse => {
+  if (json && typeof json.result === 'string') {
+    const $ = load(json.result);
+    const wrap = $('.flw-list-wrap').first();
+    const page = Number(wrap.attr('data-page')) || (typeof json.page === 'number' ? json.page : 1);
+    const pages =
+      Number(wrap.attr('data-pages')) || (typeof json.pages === 'number' ? json.pages : 1);
+    const response: ListPageAnime[] = [];
+    wrap.find('.flw-item').each((_, el) => {
+      response.push(parseFilterItem($, el));
+    });
+    return {
+      pageInfo: {
+        currentPage: page,
+        hasNextPage: page < pages,
+        totalPages: pages,
+      },
+      response,
+      top10: { today: [], week: [], month: [] },
+      genres: [],
+    };
+  }
+
   const items = Array.isArray(json.data) ? json.data : [];
   const page = typeof json.page === 'number' ? json.page : 1;
   const pages = typeof json.pages === 'number' ? json.pages : 1;
@@ -55,24 +143,22 @@ export const extractFilterResults = (json: FilterAjaxResponse): ListPageResponse
       hasNextPage: page < pages,
       totalPages: pages,
     },
-    response: items.map(
-      (anime): ListPageAnime => ({
-        title: anime.titles?.english || anime.titles?.romaji || anime.title || null,
-        alternativeTitle:
-          anime.titles?.native || anime.titles?.romaji || anime.alternativeTitle || null,
-        id: anime.slug || (anime.id !== undefined ? String(anime.id) : null),
-        poster: anime.images?.poster || anime.poster || null,
-        episodes: {
-          sub: typeof anime.sub_count === 'number' ? anime.sub_count : null,
-          dub: typeof anime.dub_count === 'number' ? anime.dub_count : null,
-          eps: typeof anime.episodes_count === 'number' ? anime.episodes_count : null,
-        },
-        type: anime.type || null,
-        duration:
-          anime.duration ||
-          (typeof anime.duration_min === 'number' ? `${anime.duration_min}m` : null),
-      })
-    ),
+    response: items.map((anime): ListPageAnime => ({
+      title: anime.titles?.english || anime.titles?.romaji || anime.title || null,
+      alternativeTitle:
+        anime.titles?.native || anime.titles?.romaji || anime.alternativeTitle || null,
+      id: anime.slug || (anime.id !== undefined ? String(anime.id) : null),
+      poster: anime.images?.poster || anime.poster || null,
+      episodes: {
+        sub: typeof anime.sub_count === 'number' ? anime.sub_count : null,
+        dub: typeof anime.dub_count === 'number' ? anime.dub_count : null,
+        eps: typeof anime.episodes_count === 'number' ? anime.episodes_count : null,
+      },
+      type: anime.type || null,
+      duration:
+        anime.duration ||
+        (typeof anime.duration_min === 'number' ? `${anime.duration_min}m` : null),
+    })),
     top10: { today: [], week: [], month: [] },
     genres: [],
   };
@@ -130,8 +216,13 @@ export const extractListPage = (html: string): ListPageResponse => {
       const titleEl = $(el).find('.film-detail .film-name .dynamic-name');
 
       obj.title =
-        titleEl.attr('title') || titleEl.attr('data-title') || titleEl.text().trim() || null;
-      obj.alternativeTitle = titleEl.attr('data-jname') || null;
+        titleEl.attr('title') ||
+        titleEl.attr('data-title') ||
+        titleEl.text().trim() ||
+        titleEl.attr('data-jname') ||
+        titleEl.attr('data-jp') ||
+        null;
+      obj.alternativeTitle = titleEl.attr('data-jname') || titleEl.attr('data-jp') || null;
       const href = titleEl.attr('href') || '';
       const id = href.split('?')[0].split('/').at(-1) || '';
       obj.id = id.includes('?ref=') ? id.split('?')[0] : id;

@@ -114,29 +114,3 @@ export const siteAjax = async <T>(ajaxPath: string, refererPath: string = '/home
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
   return (await res.json()) as T;
 };
-
-export type PlayerHosts = { flixera: string; cdn: string; zcdn: string };
-
-let cachedHosts: PlayerHosts | null = null;
-
-/** Scrape embed host constants from watch-page loadPlayer — no hardcoded CDN in config. */
-export const getPlayerHosts = async (watchPath = '/watch/12?ep=1'): Promise<PlayerHosts> => {
-  if (cachedHosts) return cachedHosts;
-  const result = await getHtml(watchPath);
-  if (!result.success)
-    throw new Error(result.message || 'failed to load watch page for player hosts');
-  const html = result.data;
-  const cdn = html.match(/const\s+CDN\s*=\s*"([^"]+)"/)?.[1];
-  const zcdn = html.match(/const\s+ZCDN\s*=\s*"([^"]+)"/)?.[1];
-  const flixera = html.match(/https:\/\/flixera\.[a-z]+/)?.[0];
-  if (!cdn || !zcdn || !flixera) {
-    throw new Error('failed to scrape player hosts from watch page');
-  }
-  cachedHosts = { flixera, cdn, zcdn };
-  return cachedHosts;
-};
-
-/** Test helper / override. */
-export const setPlayerHosts = (hosts: PlayerHosts | null) => {
-  cachedHosts = hosts;
-};
