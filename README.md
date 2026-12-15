@@ -1,6 +1,22 @@
 # hianime-api
 
-Unofficial REST API for [zanix.tr](https://zanix.tr). Scrapes anime listings, details, schedules, episodes, servers, characters, news, and search data.
+<div align="center">
+
+![Version](https://img.shields.io/badge/version-2.3.0-blue.svg)
+[![License](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
+![Bun](https://img.shields.io/badge/bun-%23000000.svg?style=flat&logo=bun&logoColor=white)
+![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=flat&logo=typescript&logoColor=white)
+
+**Unofficial REST API for [zanix.tr](https://zanix.tr)**
+
+[![GitHub stars](https://img.shields.io/github/stars/ryanwtf7/hianime-api?style=social)](https://github.com/ryanwtf7/hianime-api/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/ryanwtf7/hianime-api?style=social)](https://github.com/ryanwtf7/hianime-api/forks)
+
+[Quick Start](#quick-start) • [Endpoints](#endpoints) • [Contributors](#contributors)
+
+</div>
+
+An unofficial REST API that scrapes anime listings, details, schedules, episodes, servers, characters, news, and search data.
 
 - **Base URL:** `/api/v2`
 - **Local default:** `http://localhost:3000`
@@ -16,51 +32,6 @@ Unofficial REST API for [zanix.tr](https://zanix.tr). Scrapes anime listings, de
 - This project is an unofficial API for [zanix.tr](https://zanix.tr) and is not affiliated with or endorsed by it.
 - Content returned by this API is not hosted by this project. All content belongs to its respective owners.
 - Scraping behavior depends on the upstream site. Selectors and endpoints may need updates when zanix.tr changes.
-
----
-
-## Features
-
-- Homepage spotlight, trending, airing, popular, upcoming, and top 10 rails.
-- Anime details, seasons, relations, popularity, and recommendations.
-- Search, suggestions, genre/producer/type listings, and advanced filters.
-- Weekly schedules and next-episode countdown data.
-- Characters, voice actors, and character/actor detail pages.
-- Full episode lists and ready-to-embed player iframe URLs.
-- Anime news feed, top searches, genres, and random anime endpoint.
-
----
-
-## Configuration
-
-Edit `src/config.ts` to override defaults:
-
-| Option | Default | Description |
-|--------|---------|-------------|
-| `baseurl` | `https://zanix.tr` | Upstream site base URL |
-| `port` | `3000` | HTTP listen port |
-| `origin` | `*` | CORS origin; use `*` or a comma-separated list |
-| `headers` | Browser User-Agent | Headers sent to upstream requests |
-| `enableLogging` | `false` | Request logging toggle |
-
-The server binds to `0.0.0.0` and all API routes return JSON without authentication.
-
----
-
-## Project Structure
-
-```text
-src/
-  app.ts          Hono app, CORS, error handling
-  routes.ts       API route definitions
-  config.ts       Runtime configuration
-  fetch.ts        Upstream HTML and token-gated AJAX helpers
-  extractor/      Cheerio/HTML and JSON extractors
-  utils/          Responses, errors, and filter options
-  types/          Shared TypeScript interfaces
-api/index.ts      Vercel serverless entrypoint
-index.ts          Bun server entrypoint
-```
 
 ---
 
@@ -878,19 +849,46 @@ Random anime slug from the homepage listing.
 
 ---
 
-## Contributing
+## Contributors
 
-Contributions are welcome via issues or pull requests. Please keep changes focused, run type-check/lint/build before opening a PR, and follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
+Thanks to all the people keeping this project alive and relevant:
 
-1. Fork the repository.
-2. Create a feature/fix branch from `master`.
-3. Make your changes and verify with `bun run type-check`, `bun run lint`, and `bun run build`.
-4. Open a pull request describing the change and tested endpoints.
+<a href="https://github.com/ryanwtf7/hianime-api/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=ryanwtf7/hianime-api" alt="Contributors" />
+</a>
 
-Report bugs or request features through [GitHub Issues](https://github.com/ryanwtf7/hianime-api/issues).
+Want to contribute? Open an issue or submit a pull request. Please follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
+
+---
+
+## Acknowledgments
+
+Special thanks to these projects for inspiration and reference:
+
+- [consumet.ts](https://github.com/consumet/consumet.ts)
+- [api.consumet.org](https://github.com/consumet/api.consumet.org)
+
+---
+
+## Support
+
+If this project is useful to you, consider giving it a star or fork on GitHub.
+
+[![GitHub stars](https://img.shields.io/github/stars/ryanwtf7/hianime-api?style=social)](https://github.com/ryanwtf7/hianime-api/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/ryanwtf7/hianime-api?style=social)](https://github.com/ryanwtf7/hianime-api/forks)
 
 ---
 
 ## License
 
 Released under the [MIT License](./LICENSE).
+
+---
+
+<div align="center">
+
+**Made by RY4N**
+
+[Report Bug](https://github.com/ryanwtf7/hianime-api/issues) • [Request Feature](https://github.com/ryanwtf7/hianime-api/issues)
+
+</div>
