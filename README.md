@@ -8,7 +8,59 @@ Unofficial REST API for [zanix.tr](https://zanix.tr). Scrapes anime listings, de
 - **Runtime:** Bun
 - **Stack:** TypeScript, Hono, Cheerio
 
-> Personal/educational use only. This project is not affiliated with zanix.tr. All content belongs to its respective owners.
+---
+
+## Important Notice
+
+- This API is recommended for personal/educational use only. Deploy your own instance and customize it as needed.
+- This project is an unofficial API for [zanix.tr](https://zanix.tr) and is not affiliated with or endorsed by it.
+- Content returned by this API is not hosted by this project. All content belongs to its respective owners.
+- Scraping behavior depends on the upstream site. Selectors and endpoints may need updates when zanix.tr changes.
+
+---
+
+## Features
+
+- Homepage spotlight, trending, airing, popular, upcoming, and top 10 rails.
+- Anime details, seasons, relations, popularity, and recommendations.
+- Search, suggestions, genre/producer/type listings, and advanced filters.
+- Weekly schedules and next-episode countdown data.
+- Characters, voice actors, and character/actor detail pages.
+- Full episode lists and ready-to-embed player iframe URLs.
+- Anime news feed, top searches, genres, and random anime endpoint.
+
+---
+
+## Configuration
+
+Edit `src/config.ts` to override defaults:
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `baseurl` | `https://zanix.tr` | Upstream site base URL |
+| `port` | `3000` | HTTP listen port |
+| `origin` | `*` | CORS origin; use `*` or a comma-separated list |
+| `headers` | Browser User-Agent | Headers sent to upstream requests |
+| `enableLogging` | `false` | Request logging toggle |
+
+The server binds to `0.0.0.0` and all API routes return JSON without authentication.
+
+---
+
+## Project Structure
+
+```text
+src/
+  app.ts          Hono app, CORS, error handling
+  routes.ts       API route definitions
+  config.ts       Runtime configuration
+  fetch.ts        Upstream HTML and token-gated AJAX helpers
+  extractor/      Cheerio/HTML and JSON extractors
+  utils/          Responses, errors, and filter options
+  types/          Shared TypeScript interfaces
+api/index.ts      Vercel serverless entrypoint
+index.ts          Bun server entrypoint
+```
 
 ---
 
@@ -22,17 +74,6 @@ bun run dev
 ```
 
 Server starts at `http://localhost:3000`.
-
-### Scripts
-
-| Command | Description |
-|---------|-------------|
-| `bun run dev` | Start with hot reload |
-| `bun start` | Start production server |
-| `bun run build` | Bundle `index.ts` to `dist/` |
-| `bun run type-check` | Run TypeScript checks |
-| `bun run lint` | Lint and auto-fix |
-| `bun run format` | Format with Prettier |
 
 ---
 
@@ -55,6 +96,9 @@ Import the repository into Vercel. The serverless entrypoint is `api/index.ts`; 
 
 Success:
 
+<details>
+<summary>Click to view JSON response</summary>
+
 ```json
 {
   "success": true,
@@ -62,7 +106,12 @@ Success:
 }
 ```
 
+</details>
+
 Error:
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -73,6 +122,8 @@ Error:
   }
 }
 ```
+
+</details>
 
 Status codes: `200` success, `400` validation/data source error, `404` not found, `500` internal error.
 
@@ -86,6 +137,9 @@ Status codes: `200` success, `400` validation/data source error, `404` not found
 
 #### `GET /ping`
 
+<details>
+<summary>Click to view JSON response</summary>
+
 ```json
 {
   "status": "ok",
@@ -94,11 +148,16 @@ Status codes: `200` success, `400` validation/data source error, `404` not found
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/home`
 
 Homepage rails and metadata.
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -165,6 +224,8 @@ Homepage rails and metadata.
 }
 ```
 
+</details>
+
 `newAdded`, `mostPopular`, `mostFavorite`, `latestCompleted`, and `topUpcoming` use the same anime card shape as `topAiring`. `latestEpisode` mirrors `newAdded` when the site exposes a single new rail.
 
 ---
@@ -174,6 +235,9 @@ Homepage rails and metadata.
 7-day schedule starting from `date` (optional, `YYYY-MM-DD`, defaults to today).
 
 Example: `/api/v2/schedules?date=2026-12-15`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -192,6 +256,8 @@ Example: `/api/v2/schedules?date=2026-12-15`
 }
 ```
 
+</details>
+
 Returns 7 date keys.
 
 ---
@@ -199,6 +265,9 @@ Returns 7 date keys.
 ### `GET /api/v2/schedule/next/:id`
 
 Next episode air time. `:id` can be a slug or numeric anime ID.
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -211,6 +280,8 @@ Next episode air time. `:id` can be a slug or numeric anime ID.
 }
 ```
 
+</details>
+
 `timeUntilAiring` is in seconds. Returns `400` when no upcoming episode is found.
 
 ---
@@ -218,6 +289,9 @@ Next episode air time. `:id` can be a slug or numeric anime ID.
 ### `GET /api/v2/anime/:id`
 
 Full anime details.
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -287,6 +361,8 @@ Full anime details.
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/animes/:query/:category?`
@@ -306,6 +382,9 @@ Valid `:query` values:
 Query params: `page` (default `1`).
 
 Example: `/api/v2/animes/top-airing?page=1`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -333,6 +412,8 @@ Example: `/api/v2/animes/top-airing?page=1`
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/search`
@@ -340,6 +421,9 @@ Example: `/api/v2/animes/top-airing?page=1`
 Query params: `keyword` (required), `page` (default `1`).
 
 Example: `/api/v2/search?keyword=one%20piece&page=1`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -367,6 +451,8 @@ Example: `/api/v2/search?keyword=one%20piece&page=1`
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/suggestion`
@@ -374,6 +460,9 @@ Example: `/api/v2/search?keyword=one%20piece&page=1`
 Query params: `keyword` (required).
 
 Example: `/api/v2/suggestion?keyword=one%20piece`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -391,6 +480,8 @@ Example: `/api/v2/suggestion?keyword=one%20piece`
   ]
 }
 ```
+
+</details>
 
 ---
 
@@ -416,6 +507,9 @@ Query params:
 | `page` | Default `1` |
 
 Example: `/api/v2/filter?type=tv&status=currently_airing&sort=score&genres=action,fantasy&page=1`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -443,9 +537,14 @@ Example: `/api/v2/filter?type=tv&status=currently_airing&sort=score&genres=actio
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/filter/options`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -463,6 +562,8 @@ Example: `/api/v2/filter?type=tv&status=currently_airing&sort=score&genres=actio
 }
 ```
 
+</details>
+
 `genres` contains the 41 genre slugs accepted by `/filter` and `/genres`.
 
 ---
@@ -472,6 +573,9 @@ Example: `/api/v2/filter?type=tv&status=currently_airing&sort=score&genres=actio
 Anime characters with pagination. `:id` is anime slug or numeric ID. Page size: 12.
 
 Example: `/api/v2/characters/one-piece-12?page=1`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -502,6 +606,8 @@ Example: `/api/v2/characters/one-piece-12?page=1`
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/character/:id`
@@ -509,6 +615,9 @@ Example: `/api/v2/characters/one-piece-12?page=1`
 Character or voice actor details. `:id` accepts numeric IDs, `character:<id-or-slug>`, or `people:<id-or-slug>`.
 
 Character example: `/api/v2/character/character:1927-asta`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -541,7 +650,12 @@ Character example: `/api/v2/character/character:1927-asta`
 }
 ```
 
+</details>
+
 Voice actor example: `/api/v2/character/people:6704-gakuto-kajiwara`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -572,11 +686,16 @@ Voice actor example: `/api/v2/character/people:6704-gakuto-kajiwara`
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/episodes/:id`
 
 Full episode list for an anime. No pagination; returns all episodes ordered by number. `:id` is anime slug or numeric ID.
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -595,6 +714,8 @@ Full episode list for an anime. No pagination; returns all episodes ordered by n
 }
 ```
 
+</details>
+
 Single-episode titles without episode rows may use synthetic IDs such as `a418e1`.
 
 ---
@@ -606,6 +727,9 @@ Ready-to-embed player URLs for an episode. `:episodeId` is the `id` from `/episo
 Query params: `type=sub` (default) or `type=dub`.
 
 Example: `/api/v2/servers/1?type=sub`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -634,6 +758,8 @@ Example: `/api/v2/servers/1?type=sub`
 }
 ```
 
+</details>
+
 Use directly:
 
 ```html
@@ -652,6 +778,9 @@ Use directly:
 
 Array of 41 genre slugs.
 
+<details>
+<summary>Click to view JSON response</summary>
+
 ```json
 {
   "success": true,
@@ -667,11 +796,16 @@ Array of 41 genre slugs.
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/top-search`
 
 Trending search terms from the landing page.
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -686,6 +820,8 @@ Trending search terms from the landing page.
 }
 ```
 
+</details>
+
 ---
 
 ### `GET /api/v2/news`
@@ -693,6 +829,9 @@ Trending search terms from the landing page.
 Query params: `page` (default `1`). 24 items per page.
 
 Example: `/api/v2/news?page=1`
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -713,6 +852,8 @@ Example: `/api/v2/news?page=1`
 }
 ```
 
+</details>
+
 `total` is the number of items in the current page response.
 
 ---
@@ -720,6 +861,9 @@ Example: `/api/v2/news?page=1`
 ### `GET /api/v2/random`
 
 Random anime slug from the homepage listing.
+
+<details>
+<summary>Click to view JSON response</summary>
 
 ```json
 {
@@ -730,8 +874,23 @@ Random anime slug from the homepage listing.
 }
 ```
 
+</details>
+
+---
+
+## Contributing
+
+Contributions are welcome via issues or pull requests. Please keep changes focused, run type-check/lint/build before opening a PR, and follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
+
+1. Fork the repository.
+2. Create a feature/fix branch from `master`.
+3. Make your changes and verify with `bun run type-check`, `bun run lint`, and `bun run build`.
+4. Open a pull request describing the change and tested endpoints.
+
+Report bugs or request features through [GitHub Issues](https://github.com/ryanwtf7/hianime-api/issues).
+
 ---
 
 ## License
 
-MIT
+Released under the [MIT License](./LICENSE).
