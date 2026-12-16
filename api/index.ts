@@ -1,5 +1,5 @@
-import { handle } from 'hono/vercel';
-import app from '../src/app';
+import { getRequestListener } from '@hono/node-server';
+import app from '../src/app.js';
 
-// Vercel serverless entry — same Hono app as Bun.serve
-export default handle(app);
+// Vercel invokes default-exported functions with Node's (req, res), so convert them to a web Request for Hono.
+export default getRequestListener(app.fetch);
