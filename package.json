@@ -21,6 +21,7 @@
     "clean": "rm -rf dist node_modules/.cache"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.13",
     "cheerio": "^1.2.0",
     "hono": "^4.13.18"
   },
