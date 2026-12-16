@@ -1,6 +1,6 @@
 import { load } from 'cheerio';
-import { siteAjax } from '../fetch';
-import { validationError } from '../utils/errors';
+import { siteAjax } from '../fetch.js';
+import { validationError } from '../utils/errors.js';
 
 export type ServerType = 'sub' | 'dub';
 
