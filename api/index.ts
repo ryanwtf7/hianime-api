@@ -1,5 +1,5 @@
-import { handle } from 'hono/vercel';
+
+import { handle } from '@hono/node-server/vercel';
 import app from '../src/app';
 
-// Vercel serverless entry — same Hono app as Bun.serve
 export default handle(app);
